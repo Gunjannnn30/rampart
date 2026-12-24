@@ -271,6 +271,7 @@
 
     pageCrumb.textContent = VIEW_LABELS[targetName];
     if (window.innerWidth <= 900) setSidebarOpen(false);
+    if (!focusComposer) window.scrollTo({ top: 0, behavior: "auto" });
 
     if (targetName === "desk") {
       loadDesk().then(() => {
@@ -1610,7 +1611,7 @@
             )
             .join("")
         : '<p class="field-hint">No notes yet. Record callback details or verification steps below.</p>') +
-      '</div><div class="note-form"><label class="skip-link" for="new-note-body">Add note</label>' +
+      '</div><div class="note-form"><label class="sr-only" for="new-note-body">Add note</label>' +
       '<textarea id="new-note-body" rows="2" maxlength="1000" placeholder="Add a note to this case…"></textarea>' +
       '<div class="note-form-row"><input id="new-note-author" type="text" maxlength="80" value="Analyst" aria-label="Note author" placeholder="Your name">' +
       '<button class="btn btn-primary btn-small" id="add-note-btn" type="button">Add note</button></div>' +

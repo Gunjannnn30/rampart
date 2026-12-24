@@ -169,8 +169,9 @@ rampart/
 ├── .github/workflows/ci.yml # CI: pytest, Python compile check, JS syntax check
 ├── pyproject.toml           # Pytest pythonpath configuration
 ├── Dockerfile               # Non-root container image with health check
+├── .dockerignore            # Keeps git history, venv, and local DBs out of builds
 ├── docker-compose.yml       # Local container setup with persistent volume
-├── .env.example             # Environment variable template
+├── .env.example             # Environment variable template (not auto-loaded)
 ├── requirements.txt         # Python dependencies
 └── README.md
 ```

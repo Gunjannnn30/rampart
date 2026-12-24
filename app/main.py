@@ -30,7 +30,7 @@ def create_app(
     clock: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     """Build an application bound to one database file."""
-    resolved_path = Path(db_path or os.getenv("RAMPART_DB_PATH", str(DEFAULT_DB_PATH)))
+    resolved_path = Path(db_path or os.getenv("RAMPART_DB_PATH") or DEFAULT_DB_PATH)
     database = Database(resolved_path)
 
     @asynccontextmanager

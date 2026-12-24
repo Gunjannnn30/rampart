@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
-import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -817,3 +815,16 @@ def test_demo_reset_wipes_custom_notes_and_transfers(client):
     reset = client.post("/api/demo/reset")
     assert reset.status_code == 200
     assert len(client.get(f"/api/cases/{case_id}").json()["case"]["notes"]) == 0
+
+
+def test_empty_db_path_env_falls_back_to_default(tmp_path, monkeypatch):
+    import app.main as main_mod
+
+    fallback = tmp_path / "fallback.db"
+    monkeypatch.setattr(main_mod, "DEFAULT_DB_PATH", fallback)
+    monkeypatch.setenv("RAMPART_DB_PATH", "")
+    test_app = create_app()
+    with TestClient(test_app) as c:
+        res = c.get("/api/health")
+        assert res.status_code == 200
+    assert fallback.exists()
