@@ -24,7 +24,10 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run test suite
-        run: pytest -q
+        run: python -m pytest -q
 
       - name: Compile check
-        run: python -m py_compile app/*.py
+        run: python -m compileall -q app tests
+
+      - name: Frontend JS syntax check
+        run: node --check app/static/app.js

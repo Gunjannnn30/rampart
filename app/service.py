@@ -313,9 +313,12 @@ class RampartService:
         with self.db.read() as conn:
             rows = conn.execute(
                 """
-                SELECT id, at, actor, action, summary, entity_type, entity_id, case_id, detail_json
-                FROM audit_events
-                ORDER BY at DESC, id DESC
+                SELECT a.id, a.at, a.actor, a.action, a.summary, a.entity_type,
+                       a.entity_id, a.case_id, a.detail_json,
+                       c.reference AS case_reference
+                FROM audit_events a
+                LEFT JOIN cases c ON c.id = a.case_id
+                ORDER BY a.at DESC, a.id DESC
                 LIMIT ?
                 """,
                 (limit,),
@@ -1260,7 +1263,12 @@ class RampartService:
             if account is None:
                 raise DomainError("account_not_found", f"Account {account_id} does not exist.", 404)
             hold = conn.execute(
-                "SELECT * FROM account_holds WHERE account_id = ? AND released_at IS NULL",
+                """
+                SELECT * FROM account_holds
+                WHERE account_id = ? AND released_at IS NULL
+                ORDER BY placed_at ASC, rowid ASC
+                LIMIT 1
+                """,
                 (account_id,),
             ).fetchone()
             if hold is None:

@@ -1,68 +1,91 @@
 # Rampart
 
-Rampart is a deterministic suspicious-payment review desk. It scores outgoing
-payments from account context, opens a case when risk rises, and lets the
-database — not just the API — stop money from leaving a held account.
+Rampart is a **deterministic suspicious-payment review desk** built with FastAPI, SQLite, and vanilla HTML/CSS/JS. It shows how outgoing payments can be scored from account context, paused for human review when risk rises, and blocked **at the database layer** when an account is put on hold.
 
-## What it does
+> **Demo limits — read first:** Rampart uses **fictional data only** (three seeded accounts: Maya Chen, Omar Haddad, and Priya Nair). Scoring is 100% deterministic rule-based math — there is **no AI/ML model**, **no real bank or payment rail**, **no authentication or multi-user RBAC**, and **no live production deployment** configured in this repository yet. Never connect it directly to real customer funds or sensitive personal data.
 
-- **Explainable risk scoring** (0–100): new recipient, new device, amount
-  tiers, balance drain, 24h velocity, and overnight authorization.
-- **Case queue**: every flagged payment opens a case with risk factors,
-  investigation brief, and timeline.
-- **Database-enforced holds**: outgoing payments on a held account are rejected
-  at the SQLite trigger layer, not just in application code.
-- **Customer confirmation/dispute flow**: approve, decline, or confirm fraud
-  with full audit trail.
-- **JSON case export** for case records.
-- **Polished UI**: dashboard, live risk preview, payment composer, accounts,
-  audit trail, and case drawer — static HTML/CSS/JS, no build step.
+## Who uses it
 
-## Stack
+- **Fraud and payment operations analysts** reviewing flagged outgoing transfers, calling account holders to verify unusual activity, documenting notes, and deciding whether to settle, decline, or confirm fraud.
+- **Backend and fintech engineers** exploring explainable risk rules, SQLite trigger-enforced account holds, append-only audit trails, and strict CSP-compliant vanilla frontends.
+- **Beginners** learning how an end-to-end payment review workflow works without external AI services, frontend build tools, or cloud infrastructure.
 
-- Python 3.11
-- FastAPI
-- SQLite (stdlib `sqlite3`, WAL mode)
-- Static HTML/CSS/JS frontend
-- No external AI dependency
+## The payment review flow
 
-## Risk scoring
+Every outgoing payment follows three steps:
 
-| Factor | Points | Threshold |
+1. **Score (0–100):** Starting at `0`, Rampart adds points for known risk signals in the account's context (recipient familiarity, device familiarity, amount tier, balance drain, 24-hour velocity, and overnight UTC window). The total is capped at `100`.
+2. **Decide (band action):**
+   - **0–39 · Clear (`allow`):** Settles immediately and debits the ledger without opening a case.
+   - **40–69 · Review (`review`):** Pauses the payment and opens a case. The account stays open for other payments.
+   - **70–100 · Lock (`lock`):** Pauses the payment, opens a case, and places an active hold. Two SQLite triggers (`block_debit_on_hold_ledger` and `block_outgoing_on_hold_balance`) reject outgoing debits or balance reductions at the database layer — not just in Python code.
+3. **Investigate & resolve:** An analyst opens the case, reviews the risk drivers and investigation brief, optionally adds notes, and resolves it as:
+   - **Approve & settle** (`cleared`) — settles the payment and releases any hold placed by that case.
+   - **Decline** (`declined`) — cancels the payment without debiting funds and releases any hold placed by that case.
+   - **Confirm fraud** (`fraud_confirmed`) — requires a reason note (4+ chars), cancels the payment, and keeps (or places) an account hold until lifted manually.
+
+Every scoring decision, hold placement/release, blocked payment attempt, note, and resolution is recorded in the audit trail.
+
+## What each screen does
+
+| Screen | Purpose |
+|--------|---------|
+| **Review desk** | Starting dashboard showing summary metrics (open cases, paused funds, active holds, resolved cases, settled today), a "How Rampart works" guide, the priority **Needs attention** queue, the **Send a payment** simulator with **live risk preview** and 3 one-click demo scenarios (`Clear`, `Review`, `Lock`), and a **Recent cases** table. |
+| **Case queue** | Filter all flagged payments by status (`All`, `Open`, `Cleared`, `Declined`, `Confirmed fraud`) and open any case in the investigation drawer to view risk drivers, account facts, blocked attempts, notes, timeline, resolution controls, and JSON export. |
+| **Accounts** | Inspect the three fictional accounts (`acct_maya`, `acct_omar`, `acct_priya`), available balances, recognized devices, saved recipients, and active SQLite holds — including releasing a hold with a documented reason. |
+| **Audit trail** | Append-only chronological log of risk engine decisions, holds, analyst notes, case resolutions, and blocked payment attempts, with clickable links straight to each related case. |
+
+## Risk scoring rules
+
+| Factor | Points | Condition |
 |--------|--------|-----------|
-| First-time recipient | +25 | recipient not in saved list |
-| Unrecognized device | +20 | device never seen on account |
-| High-value transfer | +25 | amount >= $2,500 |
-| Elevated amount | +10 | amount >= $1,000 |
-| Balance drain | +20 | payment uses >= 60% of balance |
-| Rapid outgoing activity | +15 | 2+ transfers in previous 24h |
-| Overnight authorization | +10 | 00:00–05:59 UTC |
+| First-time recipient | `+25` | Recipient email/ID is not in the account's saved list |
+| Unrecognized device | `+20` | Device ID has not been seen on the account before |
+| High-value transfer | `+25` | Amount is `$2,500.00` or more (replaces elevated tier) |
+| Elevated amount | `+10` | Amount is `$1,000.00` to `$2,499.99` |
+| Balance drain | `+20` | Payment uses `60%` or more of the available balance |
+| Rapid outgoing activity | `+15` | `2` or more other non-declined outgoing payments in the previous 24 hours |
+| Overnight authorization | `+10` | Submitted between `00:00` and `05:59` UTC |
 
-Score is capped at 100. Bands:
-- **0–39 Clear** → allow (settles immediately)
-- **40–69 Review** → review (pauses for review, account stays open)
-- **70–100 Lock** → lock (pauses payment + account hold at database layer)
+The same inputs always produce the exact same score and decision. See [app/risk.py](app/risk.py) for the pure scoring function.
+
+## Seeded demo data
+
+On first run, Rampart seeds three fictional accounts:
+
+| Account ID | Owner | Balance | Initial state |
+|------------|-------|---------|---------------|
+| `acct_maya` | Maya Chen | `$8,420.00` | On hold (open case `RM-1043`, score `70`) |
+| `acct_omar` | Omar Haddad | `$3,150.00` | Open review-only case (`RM-1044`, score `55`) |
+| `acct_priya` | Priya Nair | `$12,600.00` | Active with cleared historical case (`RM-1042`, score `70`) |
+
+Click **Reset demo** in the bottom-left sidebar at any time to restore this local seed state.
 
 ## Run locally
+
+Requirements: **Python 3.11+**.
 
 ```bash
 # Create and activate a virtual environment
 python -m venv .venv
-# On Windows:
-.venv\Scripts\activate
-# On macOS/Linux:
-source .venv/bin/activate
+```
 
-# Install dependencies
+**Windows (PowerShell):**
+```powershell
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# Run the server
-RAMPART_DB_PATH=data/rampart.db python -m app.main
-# or:
+$env:RAMPART_DB_PATH = "data/rampart.db"
 python -m uvicorn app.main:app --reload
 ```
 
-Open `http://127.0.0.1:8000/` in your browser.
+**macOS / Linux:**
+```bash
+source .venv/bin/activate
+pip install -r requirements.txt
+RAMPART_DB_PATH=data/rampart.db python -m uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000/` in your browser. Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
 ## Run with Docker
 
@@ -70,85 +93,84 @@ Open `http://127.0.0.1:8000/` in your browser.
 docker compose up --build
 ```
 
-Open `http://localhost:8000/`.
+Open `http://localhost:8000/`. The container runs as a non-root user, persists SQLite data in the `rampart-data` volume, and honors the `PORT` environment variable (default `8000`).
 
-## Run tests
+## Run tests & checks
 
 ```bash
 pip install -r requirements.txt
-pytest
+pytest -q
+python -m compileall -q app tests
+node --check app/static/app.js   # optional, if Node.js is installed
 ```
 
 ## API overview
 
-- `GET /api/health` — service health
-- `GET /api/overview` — metrics and policy
-- `GET /api/policy` — risk factors and thresholds
-- `GET /api/accounts` — account list with holds
-- `GET /api/accounts/{id}` — account detail
-- `POST /api/accounts/{id}/release-hold` — release an account hold
-- `GET /api/transfers` — transfer list
-- `POST /api/transfers` — create a transfer (scored, may open case/hold)
-- `GET /api/cases?status=` — case queue (all/open/closed/cleared/declined/fraud_confirmed)
-- `GET /api/cases/{id}` — case detail
-- `POST /api/cases/{id}/notes` — add a case note
-- `POST /api/cases/{id}/resolve` — approve/decline/fraud
-- `GET /api/cases/{id}/export` — JSON case export
-- `GET /api/audit` — audit trail
-- `POST /api/demo/reset` — reset to fictional seed data
+- `GET /api/health` — service status and version
+- `GET /api/overview` — dashboard metrics and threshold policy
+- `GET /api/policy` — risk factors, point values, and score bands
+- `GET /api/accounts` — list fictional accounts with hold status
+- `GET /api/accounts/{id}` — account detail, recent transfers, and ledger entries
+- `POST /api/accounts/{id}/release-hold` — lift the oldest active hold (requires 4+ char note)
+- `GET /api/transfers` — list recent transfers
+- `POST /api/transfers` — score and submit an outgoing demo payment (returns `423` if held)
+- `GET /api/cases?status=` — filter cases (`all`, `open`, `closed`, `cleared`, `declined`, `fraud_confirmed`)
+- `GET /api/cases/{id}` — full case detail, brief, hold history, blocked attempts, notes, timeline
+- `POST /api/cases/{id}/notes` — add an analyst note
+- `POST /api/cases/{id}/resolve` — resolve as `approve`, `decline`, or `fraud`
+- `GET /api/cases/{id}/export` — download JSON case record (`rampart.case.v1`)
+- `GET /api/audit` — append-only audit events with `case_reference`
+- `POST /api/demo/reset` — reset local database to fictional seed data
 
-## Demo data
+## Security notes (and demo boundaries)
 
-The system seeds three fictional accounts on first run:
-
-| Account | Owner | Balance | State |
-|---------|-------|---------|-------|
-| acct_maya | Maya Chen | $8,420.00 | On hold (case RM-1043) |
-| acct_omar | Omar Haddad | $3,150.00 | Open case (case RM-1044) |
-| acct_priya | Priya Nair | $12,600.00 | Resolved cleared case (RM-1042) |
-
-Try sending payments from the "Send a payment" composer to see the live risk
-preview, then work the case queue to approve, decline, or confirm fraud.
+- All SQL uses parameterized queries; foreign keys, `CHECK` constraints, and hold-blocking triggers run inside SQLite (`WAL` mode).
+- Input schemas reject ASCII control characters on single-line and note fields.
+- Responses include `Content-Security-Policy` (no inline scripts or event handlers), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy`, and `Cache-Control: no-store` on `/api/*`.
+- All dynamic HTML in `app/static/app.js` is escaped (including quotes) before rendering.
+- **Not included in this demo:** authentication, user sessions, role-based access control, rate limiting, external banking integrations, or CSRF tokens for cross-origin cookie sessions.
 
 ## Project structure
 
-```
+```text
 rampart/
 ├── app/
-│   ├── __init__.py
-│   ├── __version__.py
-│   ├── db.py            # SQLite schema, WAL/FK setup, hold-enforcement triggers
-│   ├── risk.py          # Pure deterministic risk scoring engine
-│   ├── service.py       # Domain service: holds, cases, lifecycle, export, seeding
-│   ├── schemas.py       # Pydantic request/response contracts
-│   ├── main.py          # FastAPI app, routes, error handlers, static files
+│   ├── __init__.py          # Package metadata and __version__
+│   ├── db.py                # SQLite schema, WAL/FK setup, hold-enforcement triggers
+│   ├── risk.py              # Pure deterministic risk scoring engine
+│   ├── service.py           # Domain service: holds, cases, audit, export, seeding
+│   ├── schemas.py           # Pydantic v2 request schemas and validation
+│   ├── main.py              # FastAPI app, routes, security headers, static serving
 │   └── static/
-│       ├── index.html   # UI shell
-│       ├── styles.css   # Stylesheet
-│       ├── app.js       # Frontend behavior (live preview, API client)
-│       └── favicon.svg  # App icon
+│       ├── index.html       # Semantic HTML shell and beginner guide
+│       ├── styles.css       # Editorial responsive stylesheet
+│       ├── app.js           # CSP-safe frontend behavior and live risk preview
+│       └── favicon.svg      # App icon
 ├── tests/
-│   └── test_rampart.py  # Pytest suite (scoring, service, API contracts)
-├── Dockerfile
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-├── requirements.txt
-├── README.md
-└── .github/
-    └── workflows/
-        └── ci.yml
+│   └── test_rampart.py      # Pytest suite (scoring, service, holds, API, security)
+├── .github/workflows/ci.yml # CI: pytest, Python compile check, JS syntax check
+├── pyproject.toml           # Pytest pythonpath configuration
+├── Dockerfile               # Non-root container image with health check
+├── docker-compose.yml       # Local container setup with persistent volume
+├── .env.example             # Environment variable template
+├── requirements.txt         # Python dependencies
+└── README.md
 ```
+
+## Tech stack
+
+- Python 3.11 + FastAPI + Pydantic v2
+- SQLite (stdlib `sqlite3`, WAL mode, foreign keys, triggers)
+- Static HTML, CSS, and vanilla JavaScript (zero frontend build step)
+- Zero external AI/LLM dependencies
 
 ## Attribution
 
-Rampart is an original implementation inspired by
+Rampart is an original, from-scratch implementation inspired by
 [dgexplores/vigil](https://github.com/dgexplores/vigil) (MIT-licensed), which
 depends on the attributed `GoogleCloudPlatform/bank-of-anthos` submodule.
-Rampart is a self-contained, from-scratch implementation — not a fork — with no
-shared dependencies or AI services.
-
-All demo data (accounts, customers, payments) is fictional.
+Rampart has no shared runtime dependencies or AI services. All demo accounts,
+contacts, and payments are fictional.
 
 ## License
 

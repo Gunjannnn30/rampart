@@ -730,3 +730,52 @@ def test_index_served(client):
     res = client.get("/")
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
+    assert "Content-Security-Policy" in res.headers
+    assert "script-src 'self'" in res.headers["Content-Security-Policy"]
+    assert "Permissions-Policy" in res.headers
+    assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+
+
+def test_audit_includes_case_reference(client):
+    res = client.get("/api/audit?limit=25")
+    assert res.status_code == 200
+    events = res.json()["events"]
+    case_events = [ev for ev in events if ev["case_id"]]
+    assert case_events
+    assert all(ev["case_reference"].startswith("RM-") for ev in case_events)
+
+
+def test_control_characters_rejected(client):
+    res = client.post(
+        "/api/transfers",
+        json={
+            "account_id": "acct_priya",
+            "recipient_name": "Safe Name",
+            "recipient_ref": "safe@example.test",
+            "amount_cents": 1000,
+            "device_id": "dev_priya_mac",
+            "note": "bad\x00note",
+        },
+    )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "validation_error"
+
+    open_case_id = client.get("/api/cases?status=open").json()["cases"][0]["id"]
+    note_res = client.post(
+        f"/api/cases/{open_case_id}/notes",
+        json={"author": "Analyst\x07", "body": "Checking callback"},
+    )
+    assert note_res.status_code == 422
+    assert note_res.json()["error"]["code"] == "validation_error"
+
+
+def test_frontend_has_no_inline_event_handlers_or_styles():
+    from pathlib import Path
+
+    static_dir = Path(__file__).resolve().parent.parent / "app" / "static"
+    for filename in ("index.html", "app.js"):
+        content = (static_dir / filename).read_text(encoding="utf-8")
+        assert "onclick=" not in content
+        assert "onchange=" not in content
+        assert "onsubmit=" not in content
+        assert 'style="' not in content
