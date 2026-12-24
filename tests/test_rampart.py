@@ -779,3 +779,41 @@ def test_frontend_has_no_inline_event_handlers_or_styles():
         assert "onchange=" not in content
         assert "onsubmit=" not in content
         assert 'style="' not in content
+
+
+def test_negative_amount_and_insufficient_funds_rejected(client):
+    neg = client.post(
+        "/api/transfers",
+        json={
+            "account_id": "acct_priya",
+            "recipient_name": "Test",
+            "recipient_ref": "test@example.test",
+            "amount_cents": -500,
+            "device_id": "dev_priya_mac",
+        },
+    )
+    assert neg.status_code == 422
+    assert neg.json()["error"]["code"] == "validation_error"
+
+    over = client.post(
+        "/api/transfers",
+        json={
+            "account_id": "acct_omar",
+            "recipient_name": "Test",
+            "recipient_ref": "test@example.test",
+            "amount_cents": 999_900,
+            "device_id": "dev_omar_pixel",
+        },
+    )
+    assert over.status_code == 422
+    assert over.json()["error"]["code"] == "insufficient_funds"
+
+
+def test_demo_reset_wipes_custom_notes_and_transfers(client):
+    case_id = client.get("/api/cases?status=open").json()["cases"][0]["id"]
+    client.post(f"/api/cases/{case_id}/notes", json={"author": "Analyst", "body": "Temporary note"})
+    assert len(client.get(f"/api/cases/{case_id}").json()["case"]["notes"]) == 1
+
+    reset = client.post("/api/demo/reset")
+    assert reset.status_code == 200
+    assert len(client.get(f"/api/cases/{case_id}").json()["case"]["notes"]) == 0

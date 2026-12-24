@@ -468,10 +468,10 @@
 
   function parseAmount(raw) {
     if (raw === null || raw === undefined) return null;
-    const cleaned = String(raw).replace(/[^0-9.]/g, "");
-    if (!cleaned || cleaned === ".") return null;
-    const parts = cleaned.split(".");
-    if (parts.length > 2) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed || trimmed.startsWith("-")) return null;
+    const cleaned = trimmed.replace(/[$,\s]/g, "");
+    if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null;
     const dollars = Number(cleaned);
     if (!Number.isFinite(dollars) || dollars <= 0) return null;
     return Math.round(dollars * 100);

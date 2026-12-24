@@ -1,14 +1,24 @@
 # Rampart
 
-Rampart is a **deterministic suspicious-payment review desk** built with FastAPI, SQLite, and vanilla HTML/CSS/JS. It shows how outgoing payments can be scored from account context, paused for human review when risk rises, and blocked **at the database layer** when an account is put on hold.
+Rampart is a **fictional, deterministic payment review desk** built with FastAPI, SQLite, and vanilla HTML/CSS/JS. It shows how outgoing transfers are scored with transparent rules, paused for human review when risk rises, and blocked **inside SQLite** when an account is put on hold.
 
-> **Demo limits — read first:** Rampart uses **fictional data only** (three seeded accounts: Maya Chen, Omar Haddad, and Priya Nair). Scoring is 100% deterministic rule-based math — there is **no AI/ML model**, **no real bank or payment rail**, **no authentication or multi-user RBAC**, and **no live production deployment** configured in this repository yet. Never connect it directly to real customer funds or sensitive personal data.
+> **Demo limits — read first:** Everything in Rampart uses **fictional seed data only** (Maya Chen, Omar Haddad, and Priya Nair). **No real money moves**, there is **no AI/ML model**, **no bank or payment-rail connection**, **no login or multi-user roles**, and **no live hosted deployment** is configured yet. Do not connect this demo directly to real customer funds or sensitive personal data.
 
-## Who uses it
+## Who this is for
 
-- **Fraud and payment operations analysts** reviewing flagged outgoing transfers, calling account holders to verify unusual activity, documenting notes, and deciding whether to settle, decline, or confirm fraud.
-- **Backend and fintech engineers** exploring explainable risk rules, SQLite trigger-enforced account holds, append-only audit trails, and strict CSP-compliant vanilla frontends.
-- **Beginners** learning how an end-to-end payment review workflow works without external AI services, frontend build tools, or cloud infrastructure.
+- **Fraud and payment operations analysts** practicing how to review flagged outgoing payments, verify with account holders, record notes, and resolve cases.
+- **Developers** learning deterministic risk scoring, SQLite trigger-enforced account holds, append-only audit trails, and strict CSP-safe vanilla frontends without a build step.
+- **Beginners** who want a self-contained, readable example of a payment review workflow.
+
+## Try the main flow in 60 seconds
+
+1. Start the app locally (see [Run locally](#run-locally)) and open `http://127.0.0.1:8000/`.
+2. On **Review desk**, click the three **Quick scenarios** inside **Send a payment**:
+   - **Clear (`$250`)** → scores `0/100` (or `10/100` during `00:00–05:59 UTC`) and settles immediately.
+   - **Review (`$1,900`)** → scores `55/100` (or `65/100` overnight), pauses the payment, and opens a review case while leaving the account open.
+   - **Lock (`$3,200`)** → scores `70/100` (or `80/100` overnight), pauses the payment, and places an active SQLite hold blocking all outgoing money from Priya's account. Submitting again triggers a `423` hold rejection and logs a blocked attempt.
+3. Click **Inspect case RM-XXXX** (or open **Case queue**), read the risk drivers and brief, add an analyst note, and try **Approve & settle**, **Decline**, **Confirm fraud** (requires a 4+ character note), or **Export JSON**.
+4. Visit **Accounts** to inspect active holds (and release them with a note) and **Audit trail** to follow the full chronological log.
 
 ## The payment review flow
 
@@ -59,7 +69,7 @@ On first run, Rampart seeds three fictional accounts:
 | `acct_omar` | Omar Haddad | `$3,150.00` | Open review-only case (`RM-1044`, score `55`) |
 | `acct_priya` | Priya Nair | `$12,600.00` | Active with cleared historical case (`RM-1042`, score `70`) |
 
-Click **Reset demo** in the bottom-left sidebar at any time to restore this local seed state.
+> **Reset warning:** Clicking **Reset demo** in the bottom-left sidebar (or calling `POST /api/demo/reset`) **permanently deletes all current transfers, cases, notes, holds, blocked attempts, and audit events** in the local SQLite database and restores the three original fictional seed accounts. There is no undo.
 
 ## Run locally
 
@@ -95,6 +105,14 @@ docker compose up --build
 
 Open `http://localhost:8000/`. The container runs as a non-root user, persists SQLite data in the `rampart-data` volume, and honors the `PORT` environment variable (default `8000`).
 
+## Deployment requirement (persistent SQLite storage)
+
+No live deployment is configured in this repository yet. Because Rampart stores all state in a local SQLite database (`WAL` mode, configured via `RAMPART_DB_PATH`, default `data/rampart.db`):
+
+- **Do not** deploy Rampart to serverless platforms or ephemeral container filesystems without persistent disk — restarts and redeploys will wipe all cases, notes, holds, and audit logs.
+- **Do** deploy as a **single container instance** with a **persistent volume** mounted at `/app/data`, set `RAMPART_DB_PATH=/app/data/rampart.db`, and use `GET /api/health` for health checks.
+- Multiple concurrent replicas will not share a local SQLite file safely. Before ever handling real data, you would also need a client-server database, authentication, RBAC, rate limiting, and real payment-rail integrations.
+
 ## Run tests & checks
 
 ```bash
@@ -112,15 +130,15 @@ node --check app/static/app.js   # optional, if Node.js is installed
 - `GET /api/accounts` — list fictional accounts with hold status
 - `GET /api/accounts/{id}` — account detail, recent transfers, and ledger entries
 - `POST /api/accounts/{id}/release-hold` — lift the oldest active hold (requires 4+ char note)
-- `GET /api/transfers` — list recent transfers
-- `POST /api/transfers` — score and submit an outgoing demo payment (returns `423` if held)
+- `GET /api/transfers?limit=` — list recent transfers (`limit` `1–100`, default `25`)
+- `POST /api/transfers` — score and submit an outgoing demo payment (`$0.01–$50,000.00`; returns `201`, `423` if account is on hold, or `422` for validation / insufficient funds)
 - `GET /api/cases?status=` — filter cases (`all`, `open`, `closed`, `cleared`, `declined`, `fraud_confirmed`)
 - `GET /api/cases/{id}` — full case detail, brief, hold history, blocked attempts, notes, timeline
-- `POST /api/cases/{id}/notes` — add an analyst note
-- `POST /api/cases/{id}/resolve` — resolve as `approve`, `decline`, or `fraud`
+- `POST /api/cases/{id}/notes` — add an analyst note (`1–1,000` chars)
+- `POST /api/cases/{id}/resolve` — resolve as `approve`, `decline`, or `fraud` (`note` optional for approve/decline; required `4+` chars for `fraud`)
 - `GET /api/cases/{id}/export` — download JSON case record (`rampart.case.v1`)
-- `GET /api/audit` — append-only audit events with `case_reference`
-- `POST /api/demo/reset` — reset local database to fictional seed data
+- `GET /api/audit?limit=` — append-only audit events with `case_reference` (`limit` `1–100`, default `25`)
+- `POST /api/demo/reset` — **destructive:** clears the database and restores fictional seed data
 
 ## Security notes (and demo boundaries)
 
