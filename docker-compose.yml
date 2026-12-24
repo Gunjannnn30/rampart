@@ -1,0 +1,14 @@
+services:
+  rampart:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - RAMPART_DB_PATH=/app/data/rampart.db
+      - HOST=0.0.0.0
+      - PORT=8000
+    volumes:
+      - rampart-data:/app/data
+
+volumes:
+  rampart-data:

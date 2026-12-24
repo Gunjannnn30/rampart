@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rampart is a deterministic payment review desk with explainable scoring, case workflows, and database-enforced holds.">
+  <meta name="theme-color" content="#0d2a21">
+  <title>Rampart — Payment review desk</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" role="img">
+            <rect x="4" y="7" width="6" height="20" rx="1.5"></rect>
+            <rect x="13" y="4" width="6" height="23" rx="1.5"></rect>
+            <rect x="22" y="9" width="6" height="18" rx="1.5"></rect>
+            <path d="M2 29.5h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+        </span>
+        <div>
+          <span class="brand-name">Rampart</span>
+          <span class="brand-sub">Payment review desk</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Workspace">
+        <p class="nav-label">Workspace</p>
+        <button class="nav-item is-active" type="button" data-view="desk" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"></path></svg>
+          <span>Review desk</span>
+        </button>
+        <button class="nav-item" type="button" data-view="cases">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm3 5h8M8 12h8M8 15.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          <span>Case queue</span>
+          <span class="nav-badge" id="nav-open-count" hidden>0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="accounts">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+          <span>Accounts</span>
+        </button>
+        <button class="nav-item" type="button" data-view="activity">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6 4.1 12L16 9l1.5 3H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          <span>Audit trail</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-policy">
+        <p class="nav-label">Decision policy</p>
+        <div class="policy-scale" aria-label="Risk thresholds: clear below 40, review 40 to 69, lock 70 and above">
+          <div class="policy-segment clear" style="flex: 40"></div>
+          <div class="policy-segment review" style="flex: 30"></div>
+          <div class="policy-segment lock" style="flex: 30"></div>
+        </div>
+        <div class="policy-legend">
+          <span><i class="dot clear"></i>0–39 Clear</span>
+          <span><i class="dot review"></i>40–69 Review</span>
+          <span><i class="dot lock"></i>70+ Lock</span>
+        </div>
+        <p class="sidebar-note">Scores are deterministic. The ledger enforces every hold.</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="demo-chip"><span class="pulse"></span>Fictional demo data</div>
+        <button class="sidebar-reset" id="sidebar-reset" type="button">Reset demo</button>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebar-scrim" hidden></div>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button menu-button" id="menu-button" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+          </button>
+          <div class="crumbs" aria-label="Breadcrumb">
+            <span>Rampart</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <strong id="page-crumb">Review desk</strong>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="utc-clock" id="utc-clock" aria-label="Current UTC time">--:--:-- UTC</span>
+          <button class="btn btn-primary btn-small" id="new-payment-button" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+            New payment
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="main-content" tabindex="-1">
+        <!-- Review desk -->
+        <section class="view" id="view-desk" data-view-panel="desk">
+          <div class="desk-hero">
+            <div class="hero-copy">
+              <p class="eyebrow"><span class="eyebrow-line"></span>Payment review desk</p>
+              <h1>Every risky payment,<br><em>held with reason.</em></h1>
+              <p class="hero-lead">Rampart scores outgoing payments from account context, opens a case when risk rises, and lets the database — not just the API — stop money from leaving a held account.</p>
+            </div>
+            <div class="hero-aside">
+              <div class="hero-aside-label">Today at a glance</div>
+              <div class="hero-aside-date" id="hero-date">—</div>
+              <p id="hero-summary">Loading the review desk…</p>
+            </div>
+          </div>
+
+          <div class="metrics-grid" id="metrics-grid" aria-label="Key metrics"></div>
+
+          <div class="desk-grid">
+            <section class="panel attention-panel" aria-labelledby="attention-heading">
+              <div class="panel-head">
+                <div>
+                  <p class="section-kicker">Priority queue</p>
+                  <h2 id="attention-heading">Needs attention</h2>
+                </div>
+                <button class="text-button" type="button" data-go-view="cases">View queue <span aria-hidden="true">→</span></button>
+              </div>
+              <div id="attention-list" class="attention-list"></div>
+            </section>
+
+            <section class="panel composer-panel" id="composer-panel" aria-labelledby="composer-heading">
+              <div class="panel-head composer-head">
+                <div>
+                  <p class="section-kicker">Try the policy</p>
+                  <h2 id="composer-heading">Send a payment</h2>
+                </div>
+                <span class="live-chip"><span class="pulse"></span>Live preview</span>
+              </div>
+
+              <form id="payment-form" novalidate autocomplete="off">
+                <div class="field">
+                  <label for="pay-account">From account</label>
+                  <select id="pay-account" name="account_id" required></select>
+                  <p class="field-hint" id="pay-account-hint"></p>
+                </div>
+
+                <div class="field">
+                  <div class="label-row">
+                    <label for="pay-recipient-name">Recipient name</label>
+                    <span class="label-note">Saved recipients appear below</span>
+                  </div>
+                  <div id="recipient-chips" class="quick-chips" aria-label="Saved recipients"></div>
+                  <div class="form-grid two">
+                    <input id="pay-recipient-name" name="recipient_name" type="text" maxlength="120" placeholder="e.g. Northstar Exchange" required aria-label="Recipient name">
+                    <input id="pay-recipient-ref" name="recipient_ref" type="text" maxlength="160" placeholder="Recipient address or ID" required aria-label="Recipient address or ID">
+                  </div>
+                </div>
+
+                <div class="form-grid amount-device-grid">
+                  <div class="field">
+                    <label for="pay-amount">Amount</label>
+                    <div class="money-input">
+                      <span aria-hidden="true">$</span>
+                      <input id="pay-amount" name="amount" type="text" inputmode="decimal" placeholder="0.00" required aria-label="Amount in US dollars">
+                    </div>
+                    <div class="amount-presets" aria-label="Amount presets">
+                      <button type="button" data-amount="250">$250</button>
+                      <button type="button" data-amount="1200">$1,200</button>
+                      <button type="button" data-amount="3200">$3,200</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="pay-device">Device</label>
+                    <select id="pay-device" name="device_id" required></select>
+                  </div>
+                </div>
+
+                <div class="field" id="pay-new-device-wrap" hidden>
+                  <label for="pay-new-device">New device identifier</label>
+                  <input id="pay-new-device" type="text" maxlength="100" placeholder="e.g. dev_unknown_4417">
+                  <p class="field-hint">An unrecognized device adds 20 risk points.</p>
+                </div>
+
+                <div class="field">
+                  <div class="label-row">
+                    <label for="pay-note">Payment note</label>
+                    <span class="label-note">Optional</span>
+                  </div>
+                  <input id="pay-note" name="note" type="text" maxlength="280" placeholder="What is this payment for?">
+                </div>
+
+                <div class="risk-preview" id="risk-preview" aria-live="polite"></div>
+
+                <div class="composer-actions">
+                  <button class="btn btn-primary btn-wide" id="pay-submit" type="submit">
+                    <span id="pay-submit-label">Send payment</span>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                  </button>
+                  <button class="btn btn-ghost" id="pay-clear" type="button">Clear</button>
+                </div>
+                <p class="form-error" id="pay-error" role="alert" hidden></p>
+              </form>
+            </section>
+          </div>
+
+          <section class="panel recent-panel" aria-labelledby="recent-heading">
+            <div class="panel-head">
+              <div>
+                <p class="section-kicker">Ledger of decisions</p>
+                <h2 id="recent-heading">Recent cases</h2>
+              </div>
+              <button class="text-button" type="button" data-go-view="cases">All cases <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="table-wrap" id="recent-cases"></div>
+          </section>
+        </section>
+
+        <!-- Case queue -->
+        <section class="view" id="view-cases" data-view-panel="cases" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span>Investigation workflow</p>
+              <h1>Case queue</h1>
+              <p>Review flagged payments, verify with the account holder, and leave a complete record of every decision.</p>
+            </div>
+            <button class="btn btn-primary" type="button" data-go-view="desk" data-focus-composer="true">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+              Test a payment
+            </button>
+          </div>
+
+          <div class="queue-toolbar">
+            <div class="filter-tabs" id="case-filters" role="tablist" aria-label="Filter cases by status">
+              <button type="button" role="tab" class="is-active" data-filter="all" aria-selected="true">All</button>
+              <button type="button" role="tab" data-filter="open" aria-selected="false">Open</button>
+              <button type="button" role="tab" data-filter="cleared" aria-selected="false">Cleared</button>
+              <button type="button" role="tab" data-filter="declined" aria-selected="false">Declined</button>
+              <button type="button" role="tab" data-filter="fraud_confirmed" aria-selected="false">Fraud</button>
+            </div>
+            <span class="queue-count" id="queue-count"></span>
+          </div>
+
+          <div class="case-list" id="case-list"></div>
+        </section>
+
+        <!-- Accounts -->
+        <section class="view" id="view-accounts" data-view-panel="accounts" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span>Account context</p>
+              <h1>Accounts</h1>
+              <p>Balances, recognized devices and recipients, and the holds that stop outgoing payments at the ledger boundary.</p>
+            </div>
+          </div>
+          <div class="accounts-grid" id="accounts-grid"></div>
+        </section>
+
+        <!-- Audit trail -->
+        <section class="view" id="view-activity" data-view-panel="activity" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span>Evidence trail</p>
+              <h1>Audit trail</h1>
+              <p>An append-only record of risk decisions, hold changes, analyst actions, notes, and blocked payments.</p>
+            </div>
+            <button class="btn btn-secondary" id="refresh-audit" type="button">Refresh trail</button>
+          </div>
+          <div class="panel audit-panel">
+            <div id="audit-list" class="audit-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Case drawer -->
+  <div class="drawer-scrim" id="drawer-scrim"></div>
+  <aside class="drawer" id="case-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+    <div id="drawer-content" class="drawer-inner"></div>
+  </aside>
+
+  <!-- Action dialog -->
+  <dialog class="modal" id="action-dialog" aria-labelledby="action-title">
+    <form method="dialog" class="modal-card" id="action-form" novalidate>
+      <div class="modal-head">
+        <div>
+          <p class="section-kicker" id="action-kicker">Confirm action</p>
+          <h2 id="action-title">Confirm</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="action-dialog" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-description" id="action-description"></p>
+        <div class="action-summary" id="action-summary" hidden></div>
+        <input type="hidden" id="action-mode">
+        <input type="hidden" id="action-target">
+        <div class="field" id="action-reviewer-field">
+          <label for="action-reviewer">Handled by</label>
+          <input id="action-reviewer" type="text" maxlength="80" value="Analyst" autocomplete="name">
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="action-note" id="action-note-label">Decision note</label>
+            <span class="label-note" id="action-note-hint">Optional</span>
+          </div>
+          <textarea id="action-note" rows="3" maxlength="1000" placeholder="Record what you verified…"></textarea>
+        </div>
+        <p class="form-error" id="action-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" data-close-dialog="action-dialog">Cancel</button>
+        <button class="btn btn-primary" id="action-confirm" type="submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Payment result dialog -->
+  <dialog class="modal" id="result-dialog" aria-labelledby="result-title">
+    <div class="modal-card result-card">
+      <div class="modal-head">
+        <div>
+          <p class="section-kicker" id="result-kicker">Payment result</p>
+          <h2 id="result-title">Payment processed</h2>
+        </div>
+        <button class="icon-button" type="button" data-close-dialog="result-dialog" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="result-body"></div>
+      <div class="modal-foot" id="result-foot"></div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
