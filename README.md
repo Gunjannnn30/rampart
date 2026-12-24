@@ -637,8 +637,7 @@ No license file is provided in this repository, so reuse rights are not granted.
 
 ## Attribution
 
-Rampart is an original, from-scratch implementation inspired by
-[dgexplores/vigil](https://github.com/dgexplores/vigil) (MIT-licensed), which
+Rampart is an original, from-scratch implementation (MIT-licensed), which
 depends on the attributed `GoogleCloudPlatform/bank-of-anthos` submodule.
 Rampart has no shared runtime dependencies or AI services. All demo accounts,
 contacts, and payments are fictional.
