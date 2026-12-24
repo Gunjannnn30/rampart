@@ -192,4 +192,4 @@ contacts, and payments are fictional.
 
 ## License
 
-MIT
+No license file is provided in this repository, and reuse rights are not granted.
