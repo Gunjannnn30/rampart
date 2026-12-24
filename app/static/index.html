@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Rampart is a deterministic suspicious-payment review desk with explainable risk scoring, case workflows, and database-enforced account holds using fictional demo data.">
+  <meta name="description" content="Rampart is a practice app that shows how a payment can be checked for fraud before it is approved, using fictional data only.">
   <meta name="theme-color" content="#0d2a21">
-  <title>Rampart — Payment review desk</title>
+  <title>Rampart — Payment fraud-check practice app</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -25,33 +25,45 @@
         </span>
         <div>
           <span class="brand-name">Rampart</span>
-          <span class="brand-sub">Payment review desk</span>
+          <span class="brand-sub">Fraud-check practice app</span>
         </div>
       </div>
 
-      <nav class="nav" aria-label="Workspace">
-        <p class="nav-label">Workspace</p>
+      <nav class="nav" aria-label="App screens">
+        <p class="nav-label">Screens</p>
         <button class="nav-item is-active" type="button" data-view="desk" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"></path></svg>
-          <span>Review desk</span>
+          <span class="nav-item-text">
+            <strong>Review desk</strong>
+            <small>Overview &amp; try a payment</small>
+          </span>
         </button>
         <button class="nav-item" type="button" data-view="cases">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm3 5h8M8 12h8M8 15.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
-          <span>Case queue</span>
+          <span class="nav-item-text">
+            <strong>Case queue</strong>
+            <small>Review flagged payments</small>
+          </span>
           <span class="nav-badge" id="nav-open-count" hidden>0</span>
         </button>
         <button class="nav-item" type="button" data-view="accounts">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
-          <span>Accounts</span>
+          <span class="nav-item-text">
+            <strong>Accounts</strong>
+            <small>Balances, devices &amp; holds</small>
+          </span>
         </button>
         <button class="nav-item" type="button" data-view="activity">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-6 4.1 12L16 9l1.5 3H21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-          <span>Audit trail</span>
+          <span class="nav-item-text">
+            <strong>Audit trail</strong>
+            <small>Log of every action</small>
+          </span>
         </button>
       </nav>
 
       <div class="sidebar-policy">
-        <p class="nav-label">Decision policy</p>
+        <p class="nav-label">How scores work</p>
         <div class="policy-scale" role="img" aria-label="Risk thresholds: 0 to 39 Clear, 40 to 69 Review, 70 to 100 Lock">
           <div class="policy-segment clear"></div>
           <div class="policy-segment review"></div>
@@ -62,11 +74,11 @@
           <span><i class="dot review" aria-hidden="true"></i>40–69 Review</span>
           <span><i class="dot lock" aria-hidden="true"></i>70+ Lock</span>
         </div>
-        <p class="sidebar-note">Same inputs always yield the same score. SQLite triggers enforce every hold.</p>
+        <p class="sidebar-note">Simple point rules (no AI). A database lock stops money from leaving held accounts.</p>
       </div>
 
       <div class="sidebar-footer">
-        <div class="demo-chip"><span class="pulse" aria-hidden="true"></span>Fictional demo data</div>
+        <div class="demo-chip"><span class="pulse" aria-hidden="true"></span>Practice data only</div>
         <button class="sidebar-reset" id="sidebar-reset" type="button">Reset demo</button>
       </div>
     </aside>
@@ -87,9 +99,9 @@
         </div>
         <div class="topbar-right">
           <span class="utc-clock" id="utc-clock" aria-label="Current UTC time">--:--:-- UTC</span>
-          <button class="btn btn-primary btn-small" id="new-payment-button" type="button" aria-label="New payment">
+          <button class="btn btn-primary btn-small" id="new-payment-button" type="button" aria-label="Try a payment">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-            <span class="new-payment-label">New payment</span>
+            <span class="new-payment-label">Try a payment</span>
           </button>
         </div>
       </header>
@@ -97,79 +109,89 @@
       <main class="content" id="main-content" tabindex="-1">
         <!-- Review desk -->
         <section class="view" id="view-desk" data-view-panel="desk">
+          <div class="demo-banner demo-banner-top" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 8v4.5M12 16h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+            <p><strong>Fictional practice app — no real money moves.</strong> All accounts, people, and payments are made up for learning. Nothing connects to a bank, no AI is used, and there is no login system. Changes stay in this local database until you click <em>Reset demo</em>.</p>
+          </div>
+
           <div class="desk-hero">
             <div class="hero-copy">
-              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Payment review desk</p>
-              <h1>Every risky payment,<br><em>held with reason.</em></h1>
-              <p class="hero-lead">Rampart is a rule-based tool for fraud and payment operations analysts. It scores outgoing transfers from account context, opens a review case when risk rises, and uses SQLite triggers — not just app code — to stop money from leaving a held account.</p>
+              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Start here</p>
+              <h1>Practice checking payments<br><em>before they go out.</em></h1>
+              <p class="hero-lead"><strong>Rampart is a practice app that shows how a payment can be checked for fraud before it is approved.</strong> Try a made-up transfer, see the exact reasons it gets scored, review its case, and decide what should happen next.</p>
             </div>
             <div class="hero-aside">
-              <div class="hero-aside-label">Today at a glance</div>
+              <div class="hero-aside-label">Right now</div>
               <div class="hero-aside-date" id="hero-date">—</div>
-              <p id="hero-summary">Loading the review desk…</p>
+              <p id="hero-summary">Loading the practice accounts…</p>
             </div>
           </div>
-
-          <div class="demo-banner" role="note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 8v4.5M12 16h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-            <p><strong>Local demo limits:</strong> Deterministic rule-based scoring on fictional accounts only (Maya Chen, Omar Haddad, Priya Nair). No real bank payments move, no AI/ML model runs, and there is no login or multi-user role system.</p>
-          </div>
-
-          <div class="metrics-grid" id="metrics-grid" aria-label="Key metrics"></div>
 
           <section class="guide-strip" aria-labelledby="guide-heading">
             <div class="guide-head">
               <div>
-                <p class="section-kicker">Start here</p>
-                <h2 id="guide-heading">How Rampart works</h2>
+                <p class="section-kicker">Your walkthrough</p>
+                <h2 id="guide-heading">How this app works in 5 simple steps</h2>
               </div>
-              <span class="guide-audience">For fraud analysts, payment ops teams &amp; engineers</span>
+              <span class="guide-audience">No finance or coding background needed</span>
             </div>
-            <div class="guide-grid">
-              <div class="guide-card">
-                <span class="guide-step">01 · Score</span>
-                <h3>Check account context</h3>
-                <p>Each outgoing transfer starts at 0 and adds points for a new recipient (+25), unrecognized device (+20), amount tier (+10 or +25), 60%+ balance drain (+20), 2+ payments in 24h (+15), or overnight UTC time (+10). Score caps at 100.</p>
-              </div>
-              <div class="guide-card">
-                <span class="guide-step">02 · Decide</span>
-                <h3>Clear, pause, or lock</h3>
-                <p><strong>0–39 Clear</strong> settles right away. <strong>40–69 Review</strong> pauses the payment for a callback while leaving the account open. <strong>70–100 Lock</strong> pauses the payment and places a database-enforced hold on all outgoing money.</p>
-              </div>
-              <div class="guide-card">
-                <span class="guide-step">03 · Resolve</span>
-                <h3>Investigate &amp; audit</h3>
-                <p>Open a case to read the risk breakdown, add notes, and approve, decline, or confirm fraud. Every action and blocked attempt is appended to the audit trail and can be exported as JSON.</p>
-              </div>
-            </div>
+            <ol class="journey-grid">
+              <li class="journey-step">
+                <span class="journey-num">1</span>
+                <h3>Choose a fictional account</h3>
+                <p>Pick Maya, Omar, or Priya in the payment form below.</p>
+              </li>
+              <li class="journey-step">
+                <span class="journey-num">2</span>
+                <h3>Enter a payment</h3>
+                <p>Type an amount, recipient, and device — or click a Quick example.</p>
+              </li>
+              <li class="journey-step">
+                <span class="journey-num">3</span>
+                <h3>See why it was flagged</h3>
+                <p>Watch the 0–100 score add up points for risky clues before you send.</p>
+              </li>
+              <li class="journey-step">
+                <span class="journey-num">4</span>
+                <h3>Review its case</h3>
+                <p>Open any paused transfer to read the reasons, facts, and notes.</p>
+              </li>
+              <li class="journey-step">
+                <span class="journey-num">5</span>
+                <h3>Approve, decline, or mark fraud</h3>
+                <p>Choose an outcome and see every step logged in the Audit trail.</p>
+              </li>
+            </ol>
             <div class="screen-map" aria-label="What each screen does">
               <button class="screen-link" type="button" data-go-view="desk">
                 <strong>Review desk</strong>
-                <span>Overview metrics, priority cases, and the payment simulator.</span>
+                <span>Overview numbers, priority cases, and the payment practice form.</span>
               </button>
               <button class="screen-link" type="button" data-go-view="cases">
                 <strong>Case queue</strong>
-                <span>Filter flagged payments by status and resolve open cases.</span>
+                <span>Filter flagged payments by status and open any case to decide it.</span>
               </button>
               <button class="screen-link" type="button" data-go-view="accounts">
                 <strong>Accounts</strong>
-                <span>Inspect balances, known devices, recipients, and active holds.</span>
+                <span>See balances, trusted devices, saved recipients, and active holds.</span>
               </button>
               <button class="screen-link" type="button" data-go-view="activity">
                 <strong>Audit trail</strong>
-                <span>Append-only log of scores, holds, notes, decisions, and blocks.</span>
+                <span>Read the full timeline of scores, holds, notes, and decisions.</span>
               </button>
             </div>
           </section>
+
+          <div class="metrics-grid" id="metrics-grid" aria-label="Key metrics"></div>
 
           <div class="desk-grid">
             <section class="panel attention-panel" aria-labelledby="attention-heading">
               <div class="panel-head">
                 <div>
-                  <p class="section-kicker">Priority queue</p>
+                  <p class="section-kicker">Waiting for a decision</p>
                   <h2 id="attention-heading">Needs attention</h2>
                 </div>
-                <button class="text-button" type="button" data-go-view="cases">View queue <span aria-hidden="true">→</span></button>
+                <button class="text-button" type="button" data-go-view="cases">Open case queue <span aria-hidden="true">→</span></button>
               </div>
               <div id="attention-list" class="attention-list"></div>
             </section>
@@ -177,30 +199,30 @@
             <section class="panel composer-panel" id="composer-panel" aria-labelledby="composer-heading">
               <div class="panel-head composer-head">
                 <div>
-                  <p class="section-kicker">Try the policy</p>
-                  <h2 id="composer-heading">Send a payment</h2>
+                  <p class="section-kicker">Practice form · fictional money only</p>
+                  <h2 id="composer-heading">Try a payment</h2>
                 </div>
-                <span class="live-chip"><span class="pulse" aria-hidden="true"></span>Live preview</span>
+                <span class="live-chip"><span class="pulse" aria-hidden="true"></span>Live score</span>
               </div>
 
-              <div class="scenario-strip" aria-label="Try a demo scenario">
-                <span class="scenario-label">Quick scenarios:</span>
-                <button type="button" class="scenario-chip" data-scenario="clear">Clear ($250)</button>
+              <div class="scenario-strip" aria-label="Try a preset example">
+                <span class="scenario-label">Quick examples:</span>
+                <button type="button" class="scenario-chip" data-scenario="clear">Safe ($250)</button>
                 <button type="button" class="scenario-chip" data-scenario="review">Review ($1,900)</button>
                 <button type="button" class="scenario-chip" data-scenario="lock">Lock ($3,200)</button>
               </div>
 
               <form id="payment-form" novalidate autocomplete="off">
                 <div class="field">
-                  <label for="pay-account">From account</label>
+                  <label for="pay-account">1. From fictional account</label>
                   <select id="pay-account" name="account_id" required></select>
                   <p class="field-hint" id="pay-account-hint"></p>
                 </div>
 
                 <div class="field">
                   <div class="label-row">
-                    <label for="pay-recipient-name">Recipient</label>
-                    <span class="label-note">Click a saved recipient or enter a new one</span>
+                    <label for="pay-recipient-name">2. Who are you paying?</label>
+                    <span class="label-note">New recipients add +25 risk points</span>
                   </div>
                   <div id="recipient-chips" class="quick-chips" aria-label="Saved recipients"></div>
                   <div class="form-grid two">
@@ -211,7 +233,7 @@
 
                 <div class="form-grid amount-device-grid">
                   <div class="field">
-                    <label for="pay-amount">Amount (USD)</label>
+                    <label for="pay-amount">3. Amount (fake USD)</label>
                     <div class="money-input">
                       <span aria-hidden="true">$</span>
                       <input id="pay-amount" name="amount" type="text" inputmode="decimal" placeholder="0.00" required>
@@ -223,23 +245,23 @@
                     </div>
                   </div>
                   <div class="field">
-                    <label for="pay-device">Device</label>
+                    <label for="pay-device">4. Device used</label>
                     <select id="pay-device" name="device_id" required></select>
                   </div>
                 </div>
 
                 <div class="field" id="pay-new-device-wrap" hidden>
-                  <label for="pay-new-device">New device identifier</label>
+                  <label for="pay-new-device">New device ID (practice value)</label>
                   <input id="pay-new-device" type="text" maxlength="100" placeholder="e.g. dev_unknown_4417">
-                  <p class="field-hint">An unrecognized device adds +20 risk points.</p>
+                  <p class="field-hint">Using a device the account has never seen before adds +20 risk points.</p>
                 </div>
 
                 <div class="field">
                   <div class="label-row">
-                    <label for="pay-note">Payment note</label>
+                    <label for="pay-note">Note about this payment</label>
                     <span class="label-note">Optional</span>
                   </div>
-                  <input id="pay-note" name="note" type="text" maxlength="280" placeholder="What is this payment for?">
+                  <input id="pay-note" name="note" type="text" maxlength="280" placeholder="e.g. Rent split or invoice #42">
                 </div>
 
                 <div class="risk-preview" id="risk-preview" aria-live="polite">
@@ -250,15 +272,15 @@
                     </div>
                   </div>
                   <div class="preview-copy">
-                    <div class="preview-title"><strong>Live risk preview</strong></div>
+                    <div class="preview-title"><strong>Live fraud-check preview</strong></div>
                     <div class="preview-factors"></div>
-                    <p class="preview-hint">Choose an account, recipient, amount, and device (or pick a quick scenario above) to preview the score before submitting.</p>
+                    <p class="preview-hint">Pick a quick example above or fill in the form to see the score before submitting.</p>
                   </div>
                 </div>
 
                 <div class="composer-actions">
                   <button class="btn btn-primary btn-wide" id="pay-submit" type="submit">
-                    <span id="pay-submit-label">Send demo payment</span>
+                    <span id="pay-submit-label">Submit practice payment</span>
                     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                   </button>
                   <button class="btn btn-ghost" id="pay-clear" type="button">Clear</button>
@@ -271,10 +293,10 @@
           <section class="panel recent-panel" aria-labelledby="recent-heading">
             <div class="panel-head">
               <div>
-                <p class="section-kicker">Ledger of decisions</p>
+                <p class="section-kicker">History</p>
                 <h2 id="recent-heading">Recent cases</h2>
               </div>
-              <button class="text-button" type="button" data-go-view="cases">All cases <span aria-hidden="true">→</span></button>
+              <button class="text-button" type="button" data-go-view="cases">View all cases <span aria-hidden="true">→</span></button>
             </div>
             <div class="table-wrap" id="recent-cases"></div>
           </section>
@@ -284,13 +306,13 @@
         <section class="view" id="view-cases" data-view-panel="cases" hidden>
           <div class="page-heading">
             <div>
-              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Investigation workflow</p>
+              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Step 4 &amp; 5 · Review &amp; decide</p>
               <h1>Case queue</h1>
-              <p>Review flagged payments, verify with the account holder, and resolve each case as cleared, declined, or confirmed fraud.</p>
+              <p>Every flagged payment creates a case here. Filter by status, click a row to see why it was flagged, add notes, and choose Approve, Decline, or Confirm fraud.</p>
             </div>
             <button class="btn btn-primary" type="button" data-go-view="desk" data-focus-composer="true">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
-              Test a payment
+              Try a payment
             </button>
           </div>
 
@@ -298,7 +320,7 @@
             <div class="filter-tabs" id="case-filters" role="tablist" aria-label="Filter cases by status">
               <button type="button" role="tab" class="is-active" data-filter="all" aria-selected="true">All</button>
               <button type="button" role="tab" data-filter="open" aria-selected="false">Open</button>
-              <button type="button" role="tab" data-filter="cleared" aria-selected="false">Cleared</button>
+              <button type="button" role="tab" data-filter="cleared" aria-selected="false">Approved</button>
               <button type="button" role="tab" data-filter="declined" aria-selected="false">Declined</button>
               <button type="button" role="tab" data-filter="fraud_confirmed" aria-selected="false">Confirmed fraud</button>
             </div>
@@ -312,9 +334,9 @@
         <section class="view" id="view-accounts" data-view-panel="accounts" hidden>
           <div class="page-heading">
             <div>
-              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Account context</p>
+              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Fictional profiles</p>
               <h1>Accounts</h1>
-              <p>Inspect fictional account balances, recognized devices, saved recipients, and active SQLite holds that block outgoing payments.</p>
+              <p>See each made-up account's balance, trusted devices, saved recipients, and whether a database hold is currently blocking outgoing payments.</p>
             </div>
           </div>
           <div class="accounts-grid" id="accounts-grid"></div>
@@ -324,11 +346,11 @@
         <section class="view" id="view-activity" data-view-panel="activity" hidden>
           <div class="page-heading">
             <div>
-              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Evidence trail</p>
+              <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Complete history</p>
               <h1>Audit trail</h1>
-              <p>An append-only chronological record of risk scores, hold changes, analyst notes, resolutions, and blocked payment attempts.</p>
+              <p>A chronological log of every fraud check, hold, blocked payment attempt, analyst note, and final decision. Click any case number to open it.</p>
             </div>
-            <button class="btn btn-secondary" id="refresh-audit" type="button">Refresh trail</button>
+            <button class="btn btn-secondary" id="refresh-audit" type="button">Refresh log</button>
           </div>
           <div class="panel audit-panel">
             <div id="audit-list" class="audit-list"></div>
@@ -337,8 +359,8 @@
       </main>
 
       <footer class="app-footer">
-        <span>Rampart · Deterministic rule-based payment review demo · Fictional data only</span>
-        <a href="/docs" target="_blank" rel="noopener noreferrer">Interactive API docs</a>
+        <span>Rampart · Fictional payment fraud-check practice app · No real money moves</span>
+        <a href="/docs" target="_blank" rel="noopener noreferrer">API explorer (/docs)</a>
       </footer>
     </div>
   </div>
@@ -373,7 +395,7 @@
         <input type="hidden" id="action-mode">
         <input type="hidden" id="action-target">
         <div class="field" id="action-reviewer-field">
-          <label for="action-reviewer">Handled by</label>
+          <label for="action-reviewer">Reviewed by</label>
           <input id="action-reviewer" type="text" maxlength="80" value="Analyst" autocomplete="name">
         </div>
         <div class="field" id="action-note-field">
@@ -381,7 +403,7 @@
             <label for="action-note" id="action-note-label">Decision note</label>
             <span class="label-note" id="action-note-hint">Optional</span>
           </div>
-          <textarea id="action-note" rows="3" maxlength="1000" placeholder="Record what you verified…"></textarea>
+          <textarea id="action-note" rows="3" maxlength="1000" placeholder="Write down what you checked…"></textarea>
         </div>
         <p class="form-error" id="action-error" role="alert" hidden></p>
       </div>
@@ -398,7 +420,7 @@
       <div class="modal-head">
         <div>
           <p class="section-kicker" id="result-kicker">Payment result</p>
-          <h2 id="result-title">Payment processed</h2>
+          <h2 id="result-title">Payment checked</h2>
         </div>
         <button class="icon-button" type="button" data-close-dialog="result-dialog" aria-label="Close dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>

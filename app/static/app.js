@@ -18,8 +18,8 @@
   const STATUS_LABELS = {
     open: "Open",
     in_review: "In review",
-    cleared: "Cleared",
-    settled: "Settled",
+    cleared: "Approved",
+    settled: "Sent",
     active: "Active",
     declined: "Declined",
     fraud_confirmed: "Confirmed fraud",
@@ -589,11 +589,11 @@
 
     if (acc.on_hold) {
       payAccountHint.textContent =
-        "On hold — outgoing payments are blocked by a SQLite trigger until an analyst lifts the hold.";
+        "This account is on hold — trying to send a payment will be blocked by the database rule and logged on the open case.";
       payAccountHint.classList.add("warn");
     } else {
       payAccountHint.textContent =
-        acc.email + " · " + money(acc.balance_cents) + " available · " + acc.open_cases + " open case(s)";
+        acc.email + " · " + money(acc.balance_cents) + " fake balance · " + acc.open_cases + " open case(s)";
       payAccountHint.classList.remove("warn");
     }
 
@@ -665,29 +665,40 @@
 
   function applyScenario(kind) {
     payError.hidden = true;
-    const priya = STATE.accounts.find((acc) => acc.id === "acct_priya") || STATE.accounts.find((acc) => !acc.on_hold) || STATE.accounts[0];
-    const omar = STATE.accounts.find((acc) => acc.id === "acct_omar") || priya;
-    if (!priya || !omar) return;
+    const unlocked = STATE.accounts.filter((acc) => !acc.on_hold);
+    const pickAccount = (preferredId, minCents) =>
+      unlocked.find((acc) => acc.id === preferredId && acc.balance_cents >= minCents) ||
+      unlocked.find((acc) => acc.balance_cents >= minCents) ||
+      unlocked[0] ||
+      STATE.accounts[0];
+
+    if (!STATE.accounts.length) return;
 
     if (kind === "clear") {
-      payAccount.value = priya.id;
-      const saved = priya.known_recipients[0];
-      syncComposerForAccount(priya.known_devices[0] && priya.known_devices[0].device_id);
+      const target =
+        unlocked.find((acc) => acc.id === "acct_priya" && acc.known_recipients.length && acc.balance_cents >= 25000) ||
+        unlocked.find((acc) => acc.known_recipients.length && acc.balance_cents >= 25000) ||
+        pickAccount("acct_priya", 25000);
+      payAccount.value = target.id;
+      const saved = target.known_recipients[0];
+      syncComposerForAccount(target.known_devices[0] && target.known_devices[0].device_id);
       payRecipientName.value = saved ? saved.display_name : "Saffron Supply Co.";
       payRecipientRef.value = saved ? saved.recipient_ref : "billing@saffron.example.test";
       payAmount.value = "250.00";
-      payNote.value = "Routine demo restock";
-      renderSavedRecipients(priya);
+      payNote.value = "Routine practice payment";
+      renderSavedRecipients(target);
     } else if (kind === "review") {
-      payAccount.value = omar.id;
-      syncComposerForAccount(omar.known_devices[0] && omar.known_devices[0].device_id);
+      const target = pickAccount("acct_omar", 190000);
+      payAccount.value = target.id;
+      syncComposerForAccount(target.known_devices[0] && target.known_devices[0].device_id);
       payRecipientName.value = "Harbor Logistics";
       payRecipientRef.value = "pay@harbor-logistics.example";
       payAmount.value = "1900.00";
-      payNote.value = "Demo review-tier invoice";
-      renderSavedRecipients(omar);
+      payNote.value = "Practice review-tier invoice";
+      renderSavedRecipients(target);
     } else if (kind === "lock") {
-      payAccount.value = priya.id;
+      const target = pickAccount("acct_priya", 320000);
+      payAccount.value = target.id;
       syncComposerForAccount(NEW_DEVICE_OPTION);
       payDevice.value = NEW_DEVICE_OPTION;
       syncNewDeviceField();
@@ -695,12 +706,12 @@
       payRecipientName.value = "Northstar Exchange";
       payRecipientRef.value = "funding@northstar-demo.example";
       payAmount.value = "3200.00";
-      payNote.value = "Demo lock-tier transfer";
-      renderSavedRecipients(priya);
+      payNote.value = "Practice lock-tier transfer";
+      renderSavedRecipients(target);
     }
     amountPresets.forEach((btn) => btn.classList.remove("is-selected"));
     recomputePreview();
-    toast("Scenario loaded. Review the live score below, then send.");
+    toast("Example loaded. Check the live score below, then submit.");
   }
 
   payAccount.addEventListener("change", () => syncComposerForAccount());
@@ -896,7 +907,7 @@
       await loadDesk();
     } finally {
       paySubmit.disabled = false;
-      paySubmitLabel.textContent = "Send demo payment";
+      paySubmitLabel.textContent = "Submit practice payment";
     }
   });
 
@@ -1543,8 +1554,8 @@
       "</span></div>" +
       '<div class="summary-sub"><span>Device <code>' +
       esc(c.transfer.device_id) +
-      "</code></span><span>Transfer <code>" +
-      esc(c.transfer.status) +
+      "</code></span><span>Status <code>" +
+      esc(statusLabel(c.transfer.status)) +
       "</code></span>" +
       (c.transfer.note ? "<span>Note: " + esc(c.transfer.note) + "</span>" : "") +
       "</div></div>" +

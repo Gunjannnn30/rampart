@@ -732,6 +732,8 @@ def test_index_served(client):
     assert "script-src 'self'" in res.headers["Content-Security-Policy"]
     assert "Permissions-Policy" in res.headers
     assert res.headers["Cross-Origin-Opener-Policy"] == "same-origin"
+    assert "practice app that shows how a payment can be checked for fraud" in res.text
+    assert "no real money moves" in res.text.lower()
 
 
 def test_audit_includes_case_reference(client):
