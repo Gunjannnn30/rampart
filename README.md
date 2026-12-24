@@ -9,7 +9,7 @@ You pick a made-up bank account, enter a fake payment, see the exact reasons it 
 > - **No real bank or payment connection.** Everything runs inside your own computer (or your own container).
 > - **No AI or machine learning.** Risk scores come from simple, predictable point rules written in Python.
 > - **No login, user accounts, or permissions.** Anyone who can open the app can use it.
-> - **No live public website is set up yet.** See [Hosting & deployment](#hosting--deployment) below.
+> - **Live demo:** [https://rampart-production-bed0a908.up.railway.app](https://rampart-production-bed0a908.up.railway.app) (hosted on Railway with persistent SQLite storage at `/app/data/rampart.db`; idle free-tier containers sleep after inactivity and wake on the next visit).
 
 ---
 
@@ -205,16 +205,15 @@ An **API** is the list of web URLs the frontend uses to talk to the Python serve
 
 ## Hosting & deployment
 
-**There is currently no live deployed URL for Rampart.**
+**Live demo URL:** [https://rampart-production-bed0a908.up.railway.app](https://rampart-production-bed0a908.up.railway.app)
 
-Because Rampart saves everything in a **single SQLite file** (`RAMPART_DB_PATH`, default `data/rampart.db`):
+- Hosted on **Railway** as a single Docker web service connected to `Gunjannnn30/rampart` (`main`).
+- Persistent volume **`rampart-data` (500 MB)** is mounted at `/app/data` with `RAMPART_DB_PATH=/app/data/rampart.db` (plus `RAILWAY_RUN_UID=0` so the container can write to the root-mounted volume).
+- Health check path is `GET /api/health`.
+- Persistence across container restart was verified directly against the live volume.
+- Note: Railway free-tier services sleep after 5–10 minutes of inactivity and wake automatically on the next request while keeping the SQLite file intact.
 
-- Do **not** host it on serverless platforms or temporary containers without permanent storage — every restart or redeploy will erase all cases, notes, holds, and audit logs.
-- When you are ready to host it, use a **single container service** (for example, Render, Fly.io, or Railway) that supports a **persistent mounted volume**:
-  - Mount the persistent disk at `/app/data`
-  - Set `RAMPART_DB_PATH=/app/data/rampart.db`
-  - Point the health check at `GET /api/health`
-  - After verifying the URL works and keeps data across a restart, add that URL to the repository's GitHub **About** homepage.
+If you host your own copy elsewhere, use a **single container service** with a **persistent mounted volume** at `/app/data` (not an ephemeral or serverless filesystem without permanent disk), set `RAMPART_DB_PATH=/app/data/rampart.db`, and point the health check at `GET /api/health`.
 
 ---
 
